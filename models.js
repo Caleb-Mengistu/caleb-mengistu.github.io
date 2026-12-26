@@ -1,0 +1,28 @@
+/* What each exploding model shows: camera, labels, colour key and motion */
+window.MODELS = {
+  steer: { file: 'steer-parts.js', key: 'STEER', opt: { scale: .0072, sway: 8, steer: { axis: [0, -Math.sin(.0611), Math.cos(.0611)], centre: [0, 84.5, 477], radius: 155, max: 170 * Math.PI / 180, input: '#steer' }, floor: -310, few: 6, kinds: { a: 'Wheel and column', n: 'Rack and pinion', p: 'Center bar', b: 'Center bar plates', d: 'Tie rods and tires', r: 'Steering arms', w: 'Uprights', m: 'Fasteners' },
+    cam: { az: 33, el: 29, h: 640, w: 1020, c: [-35, -20, 150] }, ex: { az: 32, el: 27, h: 860, w: 1560, c: [-50, 40, 100] },
+    names: [['Steering wheel', 'wheel:0', 'l'], ['Center bar', [152, 104, 5], 'r'], ['Rack housing', 'housing:0', 'r'], ['Tie rod', 'tierod:0', 1], ['Upright', 'upright:0', 'r'], ['Steering arm', 'arm:1', -1], ['Center bar plate', 'plateF:0', 1], ['Rod ends', 'rodend:2', -1], ['Steering column', [0, 164, 400], 'l'], ['Rack', 'rack:0', 'r'], ['Chassis mount', 'mount:0', 'r']],
+    // steering wheel turns the pinion, the rack slides the center bar, the tie rods turn the uprights
+    tick({ T, by, ctl }, t, e) {
+      ctl.show = ctl.user ? ctl.value : 34 / 13 * Math.sin(t * .75); const k = 1 - e, s = ctl.show * 13 * k, road = [], V = (x, y, z) => new T.Vector3(x, y, z), about = (g, p, q) => { g.quaternion.copy(q); g.position.add(p.clone().sub(p.clone().applyQuaternion(q))) }, Q = (a, r) => new T.Quaternion().setFromAxisAngle(a, r);
+      for (const n of ['plateF', 'plateR', 'centerbar', 'bolts', 'pivots', 'nuts', 'spacerF', 'spacerR', 'rack', 'rackbolts']) by[n].forEach(g => g.position.x += s);
+      const ax = V(0, -Math.sin(.0611), Math.cos(.0611)), q = Q(ax, -s / 13), c = V(0, 116, -38); for (const n of ['pinion', 'coupler', 'column', 'wheel', 'hub']) by[n].forEach(g => about(g, c, q));
+      [1, -1].forEach((d, i) => { const kp = V(-25 * d, 250, 0).normalize(), p = V(433.5 * d, 0, 120), O = V(415 * d, 0, 0), I = V(275 * d + s, 0, 0), arm = O.clone().sub(p), at = r => arm.clone().applyQuaternion(Q(kp, r)).add(p); let r = -s / 120;
+        for (let n = 0; n < 6; n++) { const f = r => at(r).distanceTo(I) - 140, y = f(r); r -= y / ((f(r + 1e-4) - y) / 1e-4) }
+        road[i] = Math.abs(r) * 180 / Math.PI; const u = Q(kp, r), tr = new T.Quaternion().setFromUnitVectors(V(d, 0, 0), at(r).sub(I).normalize());
+        for (const g of [by.upright[i], by.arm[i], by.armbolt[i], by.spindle[i], ...(i ? [by.rim[0], by.tyre[0]] : []), by.joint[2 * i], by.joint[2 * i + 1]]) about(g, p, u);
+        const I0 = V(275 * d, 0, 0); for (const g of [by.tierod[i], by.rodend[2 * i], by.rodend[2 * i + 1], by.ball[2 * i], by.ball[2 * i + 1]]) { about(g, I0, tr); g.position.x += s } });
+      const inp = document.querySelector('#steer'), out = document.querySelector('#steero'), d = Math.round(s / 13 * 180 / Math.PI); if (out && out.d !== d) { out.d = d; inp.value = d; out.textContent = `${Math.abs(d)}°${d ? (d > 0 ? ' right' : ' left') : ''}. Road wheels: left ${road[1].toFixed(1)}°, right ${road[0].toFixed(1)}°` } } } },
+  dep: { file: 'dep-parts.js', key: 'DEP', opt: { scale: .01, sway: 9, kinds: { w: 'Hopper', r: 'Motor mount', d: 'Stepper motor', b: 'Auger', p: 'Venturi', m: 'Fittings and fasteners' },
+    cam: { az: 32, el: 16, h: 640, w: 330, c: [0, 0, 0] }, ex: { az: 36, el: 13, h: 890, w: 560, c: [0, 58, 0] },
+    names: [['Upper hopper', 'shell:0', 'r'], ['Motor cap', 'cap:0', 'l'], ['Stepper motor', 'stator:0', 'r'], ['Motor mount', 'mount:0', 'l'], ['Shaft coupling', 'coupling:0', 'r'], ['Auger', 'auger:0', 'l'], ['Hopper cone', 'hopper:0', 'l'], ['Gas port', 'barbR:0', 'r'], ['Venturi', 'venturi:0', 'l'], ['Gas port', 'barbL:0', 'l'], ['Sheet metal mounts', 'shelf:0', 'r'], ['Outlet fitting', 'fitting:0', 'l']],
+    tick({ by }, t) { for (const g of by.auger) g.children.forEach(m => m.rotation.y = -t * 1.6) } } },
+  probe: { file: 'probe-parts.js', key: 'PROBE', opt: { scale: .01, sway: 12, kinds: { n: 'Vacuum chuck', p: 'Probe needles', g: 'Sheet metal', a: 'Moving parts' },
+    cam: { az: 14, el: 28, h: 330, w: 470, c: [0, 45, 0] }, ex: { az: 16, el: 26, h: 540, w: 800, c: [6, 62, 0] }, plain: ['course', 'fine'],
+names: [['Microscope', 'scope:0', 'r'], ['Vacuum chuck', 'chuck:0', 'l'], ['XY stage', 'xy:0', 'l'], ['Arm link', 'link2:2', 'r'], ['Probe needle', 'probe:1', 'l'], ['Linear rail', 'rail:4', 'r'], ['Sheet metal base', 'base:5', 'r'], ['Coarse adjust', 'course:4', 'r'], ['Printed base', [172, -112, 112], 'r'], ['Magnetic base', 'toggle:0', 'l'], ['Sheet metal deck', [-62, -160, 40], 'l']] } },
+  mic: { file: 'mic-parts.js', key: 'MIC', opt: { scale: .02, sway: 10, plain: ['spring1', 'spring2', 'wave', 'screws', 'endscrew'], kinds: { n: 'Differential nut', p: 'Lock screws', m: 'Springs and screws', a: 'Spindle and nut', w: 'Housings', r: 'Adjuster knobs' },
+    cam: { az: -28, el: 16, h: 62, w: 150, c: [2, 0, 0] }, ex: { az: -14, el: 14, h: 188, w: 350, c: [2, -13, 0] },
+    names: [['Mounting nut', 'nut:0', -1], ['Lock screws', 'lock:0', 'l'], ['Fixed housing', [-92, 13, 0], -1], ['Fine adjust knob', [-33, 18, 0], -1], ['Sliding housing', [30, 15, 0], -1], ['Coarse adjust knob', [104, 18, 0], -1], ['Differential nut', [-106, -76, 0], 1], ['Spindle', [20, -70, 0], 1], ['Wave springs', [-144, -72, 0], 1], ['Preload spring', [-65, -67, 0], 1], ['Return spring', [120, -67, 0], 1]],
+    tick({ by }, t, e) { const k = 1 - e; by.course[0].children.forEach(m => m.rotation.x = Math.sin(t * .8) * 2.4 * k); by.fine[0].children.forEach(m => m.rotation.x = Math.sin(t * .5 + 1) * 2 * k); for (const n of ['sliding', 'course', 'endscrew', 'spring1']) by[n].forEach(g => g.position.x += (1 + Math.sin(t * .8)) * -1.6 * k) } } }
+};
